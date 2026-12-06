@@ -1,6 +1,7 @@
 import { SignJWT, jwtVerify } from 'jose';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { getServerEnv } from '@/lib/env';
+import type { PersonalAccessTokenRepository } from '@/lib/repositories/personal-access-tokens';
+import { parseUserId, type UserId } from '@/lib/auth/user-id';
 
 const JWT_ALG = 'HS256';
 const JWT_ISSUER = 'swish';
@@ -21,11 +22,18 @@ export type PatClaims = {
   exp: number
 }
 
+/** What issuePat needs to store and sign a new token. */
 export type IssuePatInput = {
-  userId: string
+  userId: UserId
   name: string
   expiresInDays: number
-  supabase: SupabaseClient
+  tokenRepository: PersonalAccessTokenRepository
+}
+
+/** The owner and the stored id of a PAT that passed verifyPat. */
+export type VerifiedPat = {
+  userId: UserId
+  tokenId: string
 }
 
 export type IssuePatResult = {
@@ -52,27 +60,20 @@ export async function issuePat(input: IssuePatInput): Promise<IssuePatResult> {
   const expiresAt = new Date(
     Date.now() + input.expiresInDays * 24 * 60 * 60 * 1000,
   );
-  const { data, error } = await input.supabase
-    .from('personal_access_tokens')
-    .insert({
-      user_id: input.userId,
-      name: input.name,
-      expires_at: expiresAt.toISOString(),
-    })
-    .select('id')
-    .single();
-  if (error || !data) {
-    throw error ?? new Error('failed to insert personal_access_tokens row');
-  }
+  const tokenId = await input.tokenRepository.insertToken({
+    userId: input.userId,
+    name: input.name,
+    expiresAt,
+  });
   const token = await new SignJWT({})
     .setProtectedHeader({ alg: JWT_ALG })
     .setSubject(input.userId)
-    .setJti(data.id)
+    .setJti(tokenId)
     .setIssuer(JWT_ISSUER)
     .setIssuedAt()
     .setExpirationTime(Math.floor(expiresAt.getTime() / 1000))
     .sign(loadJwtSecret());
-  return { token, id: data.id, expiresAt: expiresAt.toISOString() };
+  return { token, id: tokenId, expiresAt: expiresAt.toISOString() };
 }
 
 function parseBearer(authHeader: string): string {
@@ -84,13 +85,18 @@ function parseBearer(authHeader: string): string {
 }
 
 /**
- * Verifies a `Bearer <jwt>` header, checks the row in personal_access_tokens
- * still exists (i.e. not revoked), and updates last_used_at.
+ * Returns the owner of the PAT in a `Bearer <jwt>` header, and records the
+ * use of the token.
+ *
+ * Throws when the header is malformed, the signature or the JWT expiry is
+ * invalid, the stored token is gone (revoked), or its stored expiry passed.
+ * A failure to record the use does not fail the verification; it only logs
+ * a warning.
  */
 export async function verifyPat(
   authHeader: string,
-  supabase: SupabaseClient,
-): Promise<{ userId: string; tokenId: string }> {
+  tokenRepository: PersonalAccessTokenRepository,
+): Promise<VerifiedPat> {
   const jwt = parseBearer(authHeader);
   const { payload } = await jwtVerify(jwt, loadJwtSecret(), {
     issuer: JWT_ISSUER,
@@ -99,47 +105,18 @@ export async function verifyPat(
   if (typeof payload.sub !== 'string' || typeof payload.jti !== 'string') {
     throw new Error('PAT is missing sub or jti');
   }
-  const { data, error } = await supabase
-    .from('personal_access_tokens')
-    .select('id, user_id, expires_at')
-    .eq('id', payload.jti)
-    .eq('user_id', payload.sub)
-    .maybeSingle();
-  if (error) {
-    throw error;
-  }
-  if (!data) {
+  const stored = await tokenRepository.findToken(parseUserId(payload.sub), payload.jti);
+  if (!stored) {
     throw new Error('PAT has been revoked');
   }
-  if (data.expires_at && new Date(data.expires_at).getTime() < Date.now()) {
+  if (stored.expiresAt && stored.expiresAt.getTime() < Date.now()) {
     throw new Error('PAT is expired');
   }
-  const { error: touchError } = await supabase
-    .from('personal_access_tokens')
-    .update({ last_used_at: new Date().toISOString() })
-    .eq('id', payload.jti);
-  if (touchError) {
+  try {
+    await tokenRepository.recordTokenUse(stored.userId, stored.id, new Date());
+  } catch (touchError) {
     // The PAT is still valid for this request; surface the lost audit trail.
     console.warn('failed to update last_used_at for pat', payload.jti, touchError);
   }
-  return { userId: data.user_id, tokenId: data.id };
-}
-
-/**
- * Revokes a PAT by deleting its row. verifyPat fails on missing rows so
- * any outstanding JWTs become invalid immediately.
- */
-export async function revokePat(
-  id: string,
-  userId: string,
-  supabase: SupabaseClient,
-): Promise<void> {
-  const { error } = await supabase
-    .from('personal_access_tokens')
-    .delete()
-    .eq('id', id)
-    .eq('user_id', userId);
-  if (error) {
-    throw error;
-  }
+  return { userId: stored.userId, tokenId: stored.id };
 }

@@ -8,18 +8,19 @@ vi.mock('@/lib/auth/pat', () => ({
   verifyPat: vi.fn(),
 }));
 
-vi.mock('@/lib/supabase/service', () => ({
-  createSupabaseServiceClient: vi.fn(() => ({})),
+vi.mock('@/lib/repositories', () => ({
+  createServiceRepositories: vi.fn(() => ({ personalAccessTokens: {} })),
 }));
 
 import { getSessionUser } from '@/lib/auth/session';
 import { verifyPat } from '@/lib/auth/pat';
-import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { createServiceRepositories } from '@/lib/repositories';
+import { parseUserId } from '@/lib/auth/user-id';
 import { requireUser, UnauthorizedError } from '@/lib/auth/guard';
 
 const mockGetSessionUser = vi.mocked(getSessionUser);
 const mockVerifyPat = vi.mocked(verifyPat);
-const mockCreateService = vi.mocked(createSupabaseServiceClient);
+const mockCreateService = vi.mocked(createServiceRepositories);
 
 function requestWithHeaders(headers: Record<string, string> = {}): Request {
   return new Request('http://localhost/api/items', { headers });
@@ -33,14 +34,14 @@ describe('requireUser (cookie + PAT)', () => {
   });
 
   it('uses Bearer PAT when Authorization header is present', async () => {
-    mockVerifyPat.mockResolvedValue({ userId: 'pat-user', tokenId: 'tok-1' });
+    mockVerifyPat.mockResolvedValue({ userId: parseUserId('pat-user'), tokenId: 'tok-1' });
     const result = await requireUser(
       requestWithHeaders({ authorization: 'Bearer abc.def.ghi' }),
     );
     expect(result).toEqual({ userId: 'pat-user', via: 'pat' });
     expect(mockGetSessionUser).not.toHaveBeenCalled();
-    // Guard must pass the service-role client into verifyPat so the
-    // lookup against personal_access_tokens is not blocked by RLS.
+    // The token lookup must not depend on a user session, which the
+    // request does not have yet.
     expect(mockCreateService).toHaveBeenCalledTimes(1);
   });
 
@@ -53,7 +54,7 @@ describe('requireUser (cookie + PAT)', () => {
 
   it('falls back to cookie session when no Authorization header', async () => {
     mockGetSessionUser.mockResolvedValue({
-      userId: 'cookie-user',
+      userId: parseUserId('cookie-user'),
       email: 'me@example.test',
     });
     const result = await requireUser(requestWithHeaders());

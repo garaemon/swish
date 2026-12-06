@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { issuePat } from '@/lib/auth/pat';
 import { APP_URL, isDevServerUp, requireDevServer } from '../helpers/dev-server';
 import {
   createAdminClient,
   createTestUser,
   deleteTestUser,
+  issueTestPat,
 } from '../helpers/supabase-admin';
 
 const TEST_JWT_SECRET = process.env.JWT_SECRET || 'a-very-long-test-jwt-secret-of-at-least-32-chars';
@@ -21,12 +21,7 @@ describe('/api/tokens', () => {
     admin = createAdminClient();
     const user = await createTestUser(admin);
     userId = user.id;
-    const issued = await issuePat({
-      userId,
-      name: 'bootstrap',
-      expiresInDays: 1,
-      supabase: admin,
-    });
+    const issued = await issueTestPat(admin, userId, 'bootstrap');
     bootstrapPat = issued.token;
     devUp = await isDevServerUp();
   });

@@ -8,6 +8,8 @@ import {
 import { Nav } from '@/app/_components/nav';
 import { getSessionUser } from '@/lib/auth/session';
 import { getServerEnv } from '@/lib/env';
+import { toTokenSummaryDto } from '@/lib/http/dto';
+import { createSessionRepositories } from '@/lib/repositories';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { AiSettingsForm } from './_components/ai-settings-form';
 import { TokenList, type TokenRow } from './_components/token-list';
@@ -31,17 +33,14 @@ export default async function SettingsPage(): Promise<React.JSX.Element> {
   }
 
   const supabase = await createSupabaseServerClient();
-  const [settingsRow, tokenRows] = await Promise.all([
+  const { personalAccessTokens } = await createSessionRepositories();
+  const [settingsRow, storedTokens] = await Promise.all([
     supabase
       .from('user_settings')
       .select('ai_provider, ai_model, ai_summary_language, ai_custom_prompt, encrypted_api_key')
       .eq('user_id', user.userId)
       .maybeSingle(),
-    supabase
-      .from('personal_access_tokens')
-      .select('id, name, created_at, expires_at, last_used_at')
-      .eq('user_id', user.userId)
-      .order('created_at', { ascending: false }),
+    personalAccessTokens.listTokens(user.userId),
   ]);
 
   const settings: LoadedSettings = {
@@ -53,20 +52,7 @@ export default async function SettingsPage(): Promise<React.JSX.Element> {
     hasApiKey: Boolean(settingsRow.data?.encrypted_api_key),
   };
 
-  type TokenSelectRow = {
-    id: string
-    name: string
-    created_at: string
-    expires_at: string | null
-    last_used_at: string | null
-  }
-  const tokens: TokenRow[] = ((tokenRows.data ?? []) as TokenSelectRow[]).map((row) => ({
-    id: row.id,
-    name: row.name,
-    createdAt: row.created_at,
-    expiresAt: row.expires_at,
-    lastUsedAt: row.last_used_at,
-  }));
+  const tokens: TokenRow[] = storedTokens.map(toTokenSummaryDto);
 
   const apiUrl = getServerEnv().NEXT_PUBLIC_APP_URL;
 

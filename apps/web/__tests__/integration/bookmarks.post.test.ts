@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { encryptString } from '@/lib/crypto/aes';
-import { issuePat } from '@/lib/auth/pat';
 import {
   APP_URL,
   isDevServerUp,
@@ -12,6 +11,7 @@ import {
   createAdminClient,
   createTestUser,
   deleteTestUser,
+  issueTestPat,
 } from '../helpers/supabase-admin';
 
 async function waitForCompletion(
@@ -56,12 +56,7 @@ describe('/api/bookmarks (async pipeline)', () => {
       .from('user_settings')
       .update({ encrypted_api_key: encryptString(apiKey) })
       .eq('user_id', userId);
-    const issued = await issuePat({
-      userId,
-      name: 'bookmarks-test',
-      expiresInDays: 1,
-      supabase: admin,
-    });
+    const issued = await issueTestPat(admin, userId, 'bookmarks-test');
     pat = issued.token;
     devUp = await isDevServerUp();
   });

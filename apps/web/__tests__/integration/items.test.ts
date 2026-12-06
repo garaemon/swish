@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { issuePat } from '@/lib/auth/pat';
 import { APP_URL, isDevServerUp, requireDevServer } from '../helpers/dev-server';
 import {
   createAdminClient,
   createTestUser,
   deleteTestUser,
+  issueTestPat,
 } from '../helpers/supabase-admin';
 
 describe('items API', () => {
@@ -37,12 +37,7 @@ describe('items API', () => {
         seededIds.push(data.id);
       }
     }
-    const issued = await issuePat({
-      userId,
-      name: 'items-test',
-      expiresInDays: 1,
-      supabase: admin,
-    });
+    const issued = await issueTestPat(admin, userId, 'items-test');
     pat = issued.token;
     devUp = await isDevServerUp();
   });

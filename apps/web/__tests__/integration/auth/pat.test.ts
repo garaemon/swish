@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { issuePat, revokePat, verifyPat } from '@/lib/auth/pat';
+import { issuePat, verifyPat } from '@/lib/auth/pat';
+import type { PersonalAccessTokenRepository } from '@/lib/repositories/personal-access-tokens';
+import { createSupabasePersonalAccessTokenRepository } from '@/lib/repositories/supabase/personal-access-tokens';
+import { parseUserId, type UserId } from '@/lib/auth/user-id';
 import {
   createAdminClient,
   createTestUser,
@@ -10,14 +12,16 @@ import {
 const TEST_JWT_SECRET = 'a-very-long-test-jwt-secret-of-at-least-32-chars';
 
 describe('Personal Access Tokens', () => {
-  let admin: SupabaseClient;
-  let userId: string;
+  let admin: ReturnType<typeof createAdminClient>;
+  let tokenRepository: PersonalAccessTokenRepository;
+  let userId: UserId;
   const originalEnv = { ...process.env };
 
   beforeAll(async () => {
     admin = createAdminClient();
+    tokenRepository = createSupabasePersonalAccessTokenRepository(admin);
     const user = await createTestUser(admin);
-    userId = user.id;
+    userId = parseUserId(user.id);
   });
 
   afterAll(async () => {
@@ -37,7 +41,7 @@ describe('Personal Access Tokens', () => {
       userId,
       name: 'test-token',
       expiresInDays: 30,
-      supabase: admin,
+      tokenRepository,
     });
     expect(issued.token.split('.')).toHaveLength(3);
     expect(issued.id).toMatch(/^[0-9a-f-]{36}$/);
@@ -55,9 +59,9 @@ describe('Personal Access Tokens', () => {
       userId,
       name: 'verify-token',
       expiresInDays: 30,
-      supabase: admin,
+      tokenRepository,
     });
-    const verified = await verifyPat(`Bearer ${issued.token}`, admin);
+    const verified = await verifyPat(`Bearer ${issued.token}`, tokenRepository);
     expect(verified.userId).toBe(userId);
     expect(verified.tokenId).toBe(issued.id);
   });
@@ -67,25 +71,25 @@ describe('Personal Access Tokens', () => {
       userId,
       name: 'tamper',
       expiresInDays: 30,
-      supabase: admin,
+      tokenRepository,
     });
     const tampered = issued.token.slice(0, -4) + 'AAAA';
-    await expect(verifyPat(`Bearer ${tampered}`, admin)).rejects.toThrow();
+    await expect(verifyPat(`Bearer ${tampered}`, tokenRepository)).rejects.toThrow();
   });
 
-  it('revokePat then verifyPat fails on the same JWT', async () => {
+  it('verifyPat fails after the token is deleted', async () => {
     const issued = await issuePat({
       userId,
       name: 'revoke-test',
       expiresInDays: 30,
-      supabase: admin,
+      tokenRepository,
     });
-    await revokePat(issued.id, userId, admin);
-    await expect(verifyPat(`Bearer ${issued.token}`, admin)).rejects.toThrow();
+    await tokenRepository.deleteToken(userId, issued.id);
+    await expect(verifyPat(`Bearer ${issued.token}`, tokenRepository)).rejects.toThrow();
   });
 
   it('verifyPat rejects missing or malformed Authorization header', async () => {
-    await expect(verifyPat('', admin)).rejects.toThrow();
-    await expect(verifyPat('Basic abc', admin)).rejects.toThrow();
+    await expect(verifyPat('', tokenRepository)).rejects.toThrow();
+    await expect(verifyPat('Basic abc', tokenRepository)).rejects.toThrow();
   });
 });
