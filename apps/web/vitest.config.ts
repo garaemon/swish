@@ -1,7 +1,7 @@
-// Unit-test config (no DB / network access). Integration tests are added
-// in a later PR with their own config; the exclude below is set up here
-// so a future `__tests__/integration` folder is automatically kept out of
-// the unit run.
+// Unit-test config. No network access: the only database is an in-memory
+// D1 on local workerd (see __tests__/helpers/d1.ts). Integration tests under
+// __tests__/integration need the Supabase stack and run with
+// vitest.integration.config.ts instead.
 import { defineConfig } from 'vitest/config';
 import path from 'node:path';
 
