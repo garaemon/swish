@@ -1,10 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {
-  DEFAULT_AI_MODEL,
-  DEFAULT_AI_SUMMARY_LANGUAGE,
-} from '@swish/shared/defaults';
 import { getMarkdownConverter } from '@/lib/cloudflare/markdown-converter';
+import type { UserId } from '@/lib/auth/user-id';
 import { decryptString } from '@/lib/crypto/aes';
+import { createServiceRepositories } from '@/lib/repositories';
+import type { UserSettingsRepository } from '@/lib/repositories/user-settings';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import type { Database } from '@/lib/supabase/types';
 import { scrapeUrl, type MarkdownConverter } from './scrape';
@@ -15,7 +14,7 @@ type Client = SupabaseClient<Database>
 
 export type RunPipelineInput = {
   itemId: string
-  userId: string
+  userId: UserId
 }
 
 type ResolvedAiSettings = {
@@ -40,6 +39,7 @@ export async function runPipeline(
   converter?: MarkdownConverter,
 ): Promise<void> {
   const supabase = createSupabaseServiceClient();
+  const { userSettings } = createServiceRepositories();
   try {
     await markProcessing(supabase, input.itemId, input.userId);
     const url = await loadItemUrl(supabase, input.itemId, input.userId);
@@ -58,7 +58,7 @@ export async function runPipeline(
     // wasted work in the unhappy path is bounded to one scrape.
     const [article, settings] = await Promise.all([
       scrapeUrl(url, markdownConverter),
-      loadDecryptedSettings(supabase, input.userId),
+      loadDecryptedSettings(userSettings, input.userId),
     ]);
     await persistScrape(
       supabase,
@@ -124,25 +124,18 @@ async function persistScrape(
 }
 
 async function loadDecryptedSettings(
-  supabase: Client,
-  userId: string,
+  userSettings: UserSettingsRepository,
+  userId: UserId,
 ): Promise<ResolvedAiSettings> {
-  const { data, error } = await supabase
-    .from('user_settings')
-    .select('ai_model, ai_summary_language, ai_custom_prompt, encrypted_api_key')
-    .eq('user_id', userId)
-    .maybeSingle();
-  if (error) {
-    throw error;
-  }
-  if (!data?.encrypted_api_key) {
+  const settings = await userSettings.loadSettings(userId);
+  if (!settings.encryptedApiKey) {
     throw new Error('No API key configured for user — set one in /settings');
   }
   return {
-    apiKey: decryptString(data.encrypted_api_key),
-    aiModel: data.ai_model ?? DEFAULT_AI_MODEL,
-    outputLanguage: data.ai_summary_language ?? DEFAULT_AI_SUMMARY_LANGUAGE,
-    customPrompt: data.ai_custom_prompt ?? null,
+    apiKey: decryptString(settings.encryptedApiKey),
+    aiModel: settings.aiModel,
+    outputLanguage: settings.aiSummaryLanguage,
+    customPrompt: settings.aiCustomPrompt,
   };
 }
 

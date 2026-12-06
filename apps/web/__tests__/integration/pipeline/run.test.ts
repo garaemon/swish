@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { parseUserId } from '@/lib/auth/user-id';
 import { encryptString } from '@/lib/crypto/aes';
 import { runPipeline } from '@/lib/pipeline/run';
 import type { MarkdownConversionResult, MarkdownConverter } from '@/lib/pipeline/scrape';
@@ -127,7 +128,7 @@ describe('runPipeline (orchestrator)', () => {
       }),
     );
 
-    await runPipeline({ itemId, userId }, SAMPLE_CONVERTER);
+    await runPipeline({ itemId, userId: parseUserId(userId) }, SAMPLE_CONVERTER);
 
     const row = await readItem();
     expect(row.process_status).toBe(ProcessStatus.Completed);
@@ -153,7 +154,7 @@ describe('runPipeline (orchestrator)', () => {
         return realFetch(input, init);
       }),
     );
-    await runPipeline({ itemId, userId }, FAILING_CONVERTER);
+    await runPipeline({ itemId, userId: parseUserId(userId) }, FAILING_CONVERTER);
     const row = await readItem();
     expect(row.process_status).toBe(ProcessStatus.Failed);
     expect(row.error_message).toMatch(/conversion|extract/i);
@@ -183,7 +184,7 @@ describe('runPipeline (orchestrator)', () => {
         return realFetch(input, init);
       }),
     );
-    await runPipeline({ itemId, userId }, SAMPLE_CONVERTER);
+    await runPipeline({ itemId, userId: parseUserId(userId) }, SAMPLE_CONVERTER);
     const row = await readItem();
     expect(row.process_status).toBe(ProcessStatus.Failed);
     expect((row.error_message as string) ?? '').toMatch(/json|gemini/i);

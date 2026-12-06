@@ -1,16 +1,10 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import {
-  DEFAULT_AI_MODEL,
-  DEFAULT_AI_PROVIDER,
-  DEFAULT_AI_SUMMARY_LANGUAGE,
-} from '@swish/shared/defaults';
 import { Nav } from '@/app/_components/nav';
 import { getSessionUser } from '@/lib/auth/session';
 import { getServerEnv } from '@/lib/env';
-import { toTokenSummaryDto } from '@/lib/http/dto';
+import { toAiSettingsDto, toTokenSummaryDto } from '@/lib/http/dto';
 import { createSessionRepositories } from '@/lib/repositories';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { AiSettingsForm } from './_components/ai-settings-form';
 import { TokenList, type TokenRow } from './_components/token-list';
 
@@ -18,39 +12,19 @@ export const metadata: Metadata = {
   title: 'Settings — Swish',
 };
 
-type LoadedSettings = {
-  aiProvider: string
-  aiModel: string
-  aiSummaryLanguage: string
-  aiCustomPrompt: string | null
-  hasApiKey: boolean
-}
-
 export default async function SettingsPage(): Promise<React.JSX.Element> {
   const user = await getSessionUser();
   if (!user) {
     redirect('/login');
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { personalAccessTokens } = await createSessionRepositories();
-  const [settingsRow, storedTokens] = await Promise.all([
-    supabase
-      .from('user_settings')
-      .select('ai_provider, ai_model, ai_summary_language, ai_custom_prompt, encrypted_api_key')
-      .eq('user_id', user.userId)
-      .maybeSingle(),
+  const { personalAccessTokens, userSettings } = await createSessionRepositories();
+  const [storedSettings, storedTokens] = await Promise.all([
+    userSettings.loadSettings(user.userId),
     personalAccessTokens.listTokens(user.userId),
   ]);
 
-  const settings: LoadedSettings = {
-    aiProvider: settingsRow.data?.ai_provider ?? DEFAULT_AI_PROVIDER,
-    aiModel: settingsRow.data?.ai_model ?? DEFAULT_AI_MODEL,
-    aiSummaryLanguage:
-      settingsRow.data?.ai_summary_language ?? DEFAULT_AI_SUMMARY_LANGUAGE,
-    aiCustomPrompt: settingsRow.data?.ai_custom_prompt ?? null,
-    hasApiKey: Boolean(settingsRow.data?.encrypted_api_key),
-  };
+  const settings = toAiSettingsDto(storedSettings);
 
   const tokens: TokenRow[] = storedTokens.map(toTokenSummaryDto);
 
