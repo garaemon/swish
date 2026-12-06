@@ -1,3 +1,5 @@
 [tools]
-supabase = "latest"
+# Supabase CLI 3.x rejects the [inbucket] section of supabase/config.toml.
+# Stay on 2.x until Supabase is removed (#44).
+supabase = "2"
 wrangler = "latest"
