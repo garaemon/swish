@@ -67,9 +67,11 @@ jobs:
           node-version: 22
           cache: pnpm
 
+      # Supabase CLI 3.x rejects the [inbucket] section of supabase/config.toml.
+      # Stay on 2.x until Supabase is removed (#44).
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.109.1
 
       - run: pnpm install --frozen-lockfile
 
