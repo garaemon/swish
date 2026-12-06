@@ -1,4 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { issuePat, type IssuePatResult } from '@/lib/auth/pat';
+import { createSupabasePersonalAccessTokenRepository } from '@/lib/repositories/supabase/personal-access-tokens';
+import { parseUserId } from '@/lib/auth/user-id';
 import type { Database } from '@/lib/supabase/types';
 
 // Local Supabase Docker stack defaults. These values are fixed across all
@@ -65,4 +68,18 @@ export async function deleteTestUser(
   if (error) {
     throw error;
   }
+}
+
+/** Issues a one-day PAT for `userId`, stored through the Supabase repository. */
+export async function issueTestPat(
+  client: SupabaseClient<Database>,
+  userId: string,
+  name: string,
+): Promise<IssuePatResult> {
+  return issuePat({
+    userId: parseUserId(userId),
+    name,
+    expiresInDays: 1,
+    tokenRepository: createSupabasePersonalAccessTokenRepository(client),
+  });
 }

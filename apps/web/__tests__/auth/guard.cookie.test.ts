@@ -6,13 +6,14 @@ vi.mock('@/lib/auth/session', () => ({
 
 import { getSessionUser } from '@/lib/auth/session';
 import { requireUser, UnauthorizedError } from '@/lib/auth/guard';
+import { parseUserId } from '@/lib/auth/user-id';
 
 const mockGetSessionUser = vi.mocked(getSessionUser);
 
 describe('requireUser (cookie path)', () => {
   it('returns the user when a session is present', async () => {
     mockGetSessionUser.mockResolvedValue({
-      userId: 'user-123',
+      userId: parseUserId('user-123'),
       email: 'me@example.test',
     });
     const result = await requireUser(new Request('http://localhost/api/items'));

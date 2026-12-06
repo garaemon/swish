@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { issuePat } from '@/lib/auth/pat';
 import { encryptString } from '@/lib/crypto/aes';
 import {
   APP_URL,
@@ -12,6 +11,7 @@ import {
   createAdminClient,
   createTestUser,
   deleteTestUser,
+  issueTestPat,
 } from '../helpers/supabase-admin';
 
 async function waitUntil(
@@ -45,12 +45,7 @@ describe('POST /api/items/[id]/retry', () => {
       .from('user_settings')
       .update({ encrypted_api_key: encryptString('fake-gemini') })
       .eq('user_id', userId);
-    const issued = await issuePat({
-      userId,
-      name: 'retry-test',
-      expiresInDays: 1,
-      supabase: admin,
-    });
+    const issued = await issueTestPat(admin, userId, 'retry-test');
     pat = issued.token;
     devUp = await isDevServerUp();
   });

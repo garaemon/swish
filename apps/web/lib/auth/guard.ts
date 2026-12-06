@@ -1,9 +1,10 @@
 import { verifyPat } from './pat';
 import { getSessionUser } from './session';
-import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { createServiceRepositories } from '@/lib/repositories';
+import type { UserId } from '@/lib/auth/user-id';
 
 export type AuthedUser = {
-  userId: string
+  userId: UserId
   via: 'cookie' | 'pat'
 }
 
@@ -42,8 +43,10 @@ export async function requireUser(req: Request): Promise<AuthedUser> {
   const authHeader = req.headers.get('authorization');
   if (authHeader) {
     try {
-      const supabase = createSupabaseServiceClient();
-      const { userId } = await verifyPat(authHeader, supabase);
+      // The user is unknown until the token is verified, so the lookup
+      // cannot use a user-scoped (RLS) client.
+      const { personalAccessTokens } = createServiceRepositories();
+      const { userId } = await verifyPat(authHeader, personalAccessTokens);
       return { userId, via: 'pat' };
     } catch {
       throw new UnauthorizedError('invalid pat');
