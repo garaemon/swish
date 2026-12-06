@@ -89,6 +89,22 @@ mise exec -- supabase db push
 
 `supabase db push --dry-run` lists pending migrations without applying them.
 
+#### Cloudflare D1 (migration in progress)
+
+Swish is moving from Supabase to Cloudflare D1 (see issue #44). The app does
+not read D1 yet. The schema lives in `apps/web/lib/db/schema.ts`, and
+drizzle-kit generates SQL migrations into `apps/web/drizzle/migrations/`:
+
+```bash
+cd apps/web
+pnpm db:generate          # write a migration after editing schema.ts
+pnpm db:migrate:local     # apply migrations to the local D1 (.wrangler/)
+pnpm db:migrate:remote    # apply migrations to the production D1
+```
+
+`pnpm --filter web run deploy` applies pending D1 migrations before it
+uploads the Worker.
+
 ### Build and deploy
 
 Build, preview locally on workerd, and deploy:
