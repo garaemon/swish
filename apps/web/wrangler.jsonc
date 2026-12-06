@@ -10,5 +10,14 @@
   },
   "ai": {
     "binding": "AI"
-  }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "swish",
+      "database_id": "f98fdfda-ac9f-4858-87d6-5004d825cf42",
+      // drizzle-kit writes migrations here; see drizzle.config.ts.
+      "migrations_dir": "drizzle/migrations"
+    }
+  ]
 }
