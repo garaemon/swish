@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { toAiSettingsDto } from '@/lib/http/dto';
+import { parseUserId } from '@/lib/auth/user-id';
+import { toAiSettingsDto, toItemSummaryDto } from '@/lib/http/dto';
+import type { ItemSummary } from '@/lib/repositories/items';
 import type { UserSettings } from '@/lib/repositories/user-settings';
 
 const storedSettings: UserSettings = {
@@ -32,6 +34,39 @@ describe('toAiSettingsDto', () => {
       aiSummaryLanguage: 'en',
       aiCustomPrompt: 'Be brief.',
       hasApiKey: true,
+    });
+  });
+});
+
+describe('toItemSummaryDto', () => {
+  const storedItem: ItemSummary = {
+    id: 'item-1',
+    userId: parseUserId('user-1'),
+    url: 'https://example.com/a',
+    title: 'Example',
+    summaryShort: 'Short.',
+    summaryLong: 'Long.',
+    processStatus: 'failed',
+    errorMessage: 'scrape failed',
+    sourceType: 'bookmark',
+    isRead: true,
+    createdAt: new Date('2026-12-07T01:02:03.456Z'),
+  };
+
+  it('should_convert_a_stored_item_into_the_dto', () => {
+    const dto = toItemSummaryDto(storedItem);
+
+    expect(dto).toEqual({
+      id: 'item-1',
+      url: 'https://example.com/a',
+      title: 'Example',
+      summaryShort: 'Short.',
+      summaryLong: 'Long.',
+      processStatus: 'failed',
+      errorMessage: 'scrape failed',
+      isRead: true,
+      sourceType: 'bookmark',
+      createdAt: '2026-12-07T01:02:03.456Z',
     });
   });
 });

@@ -6,7 +6,7 @@
  * `Authorization: Bearer <PAT>`.
  */
 import { UnauthorizedError, requireUser } from '@/lib/auth/guard';
-import { getSupabaseForUser } from '@/lib/supabase/client-for-user';
+import { createRepositoriesForUser } from '@/lib/repositories';
 
 export const runtime = 'nodejs';
 
@@ -19,17 +19,9 @@ export async function DELETE(request: Request, context: Context): Promise<Respon
     if (!id) {
       return Response.json({ error: 'missing id' }, { status: 400 });
     }
-    const supabase = await getSupabaseForUser(user);
-    const { data, error } = await supabase
-      .from('items')
-      .delete()
-      .eq('id', id)
-      .eq('user_id', user.userId)
-      .select('id');
-    if (error) {
-      return Response.json({ error: error.message }, { status: 500 });
-    }
-    if (!data || data.length === 0) {
+    const { items } = await createRepositoriesForUser(user);
+    const outcome = await items.deleteItem(user.userId, id);
+    if (outcome === 'not_found') {
       return Response.json({ error: 'not_found' }, { status: 404 });
     }
     return Response.json({ ok: true });

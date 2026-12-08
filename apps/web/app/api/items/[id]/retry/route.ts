@@ -8,7 +8,7 @@
 import { after } from 'next/server';
 import { UnauthorizedError, requireUser } from '@/lib/auth/guard';
 import { runPipeline } from '@/lib/pipeline/run';
-import { getSupabaseForUser } from '@/lib/supabase/client-for-user';
+import { createRepositoriesForUser } from '@/lib/repositories';
 
 export const runtime = 'nodejs';
 
@@ -21,22 +21,11 @@ export async function POST(request: Request, context: Context): Promise<Response
     if (!id) {
       return Response.json({ error: 'missing id' }, { status: 400 });
     }
-    const supabase = await getSupabaseForUser(user);
-
-    // Filter by both id and user_id so the service-role PAT path cannot
-    // accidentally touch another user's item. Returning 404 (rather than
-    // 403) for cross-tenant access avoids leaking that the id exists.
-    const { data: updated, error: updateError } = await supabase
-      .from('items')
-      .update({ process_status: 'pending', error_message: null })
-      .eq('id', id)
-      .eq('user_id', user.userId)
-      .select('id')
-      .maybeSingle();
-    if (updateError) {
-      return Response.json({ error: updateError.message }, { status: 500 });
-    }
-    if (!updated) {
+    const { items } = await createRepositoriesForUser(user);
+    // Returning 404 rather than 403 for another user's item avoids leaking
+    // that the id exists.
+    const outcome = await items.requeueItem(user.userId, id);
+    if (outcome === 'not_found') {
       return Response.json({ error: 'not_found' }, { status: 404 });
     }
     after(async () => {
