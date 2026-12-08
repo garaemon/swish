@@ -9,6 +9,8 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import type { Database } from '@/lib/supabase/types';
 import type { PersonalAccessTokenRepository } from './personal-access-tokens';
 import { createSupabasePersonalAccessTokenRepository } from './supabase/personal-access-tokens';
+import { createSupabaseUserSettingsRepository } from './supabase/user-settings';
+import type { UserSettingsRepository } from './user-settings';
 
 /**
  * Every repository the app uses. Callers depend on this type only, so the
@@ -16,11 +18,13 @@ import { createSupabasePersonalAccessTokenRepository } from './supabase/personal
  */
 export type Repositories = {
   readonly personalAccessTokens: PersonalAccessTokenRepository
+  readonly userSettings: UserSettingsRepository
 }
 
 function createSupabaseRepositories(supabase: SupabaseClient<Database>): Repositories {
   return {
     personalAccessTokens: createSupabasePersonalAccessTokenRepository(supabase),
+    userSettings: createSupabaseUserSettingsRepository(supabase),
   };
 }
 

@@ -1,6 +1,31 @@
-// Conversions from repository records to the JSON shapes in @swish/shared.
+// Conversions from repository records to the JSON shapes that routes and
+// server-rendered pages send to clients.
 import type { TokenSummaryDto } from '@swish/shared';
 import type { PersonalAccessToken } from '@/lib/repositories/personal-access-tokens';
+import type { UserSettings } from '@/lib/repositories/user-settings';
+
+/**
+ * AI settings as GET /api/settings and the settings page expose them. The
+ * encrypted key never leaves the server; only its presence does.
+ */
+export type AiSettingsDto = {
+  aiProvider: string
+  aiModel: string
+  aiSummaryLanguage: string
+  aiCustomPrompt: string | null
+  hasApiKey: boolean
+}
+
+/** Converts stored settings into AiSettingsDto. */
+export function toAiSettingsDto(settings: UserSettings): AiSettingsDto {
+  return {
+    aiProvider: settings.aiProvider,
+    aiModel: settings.aiModel,
+    aiSummaryLanguage: settings.aiSummaryLanguage,
+    aiCustomPrompt: settings.aiCustomPrompt,
+    hasApiKey: Boolean(settings.encryptedApiKey),
+  };
+}
 
 /**
  * Converts a stored token into the JSON shape that the API and the settings

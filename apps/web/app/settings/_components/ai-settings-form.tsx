@@ -6,14 +6,9 @@ import {
   AI_PROVIDER_OPTIONS,
   DEFAULT_AI_MODEL,
 } from '@swish/shared/defaults';
+import type { AiSettingsDto } from '@/lib/http/dto';
 
-export type AiSettingsValue = {
-  aiProvider: string
-  aiModel: string
-  aiSummaryLanguage: string
-  aiCustomPrompt: string | null
-  hasApiKey: boolean
-}
+export type AiSettingsValue = AiSettingsDto
 
 type Props = { initial: AiSettingsValue }
 
