@@ -123,4 +123,29 @@ describe('items API', () => {
       await deleteTestUser(admin, otherUser.id);
     }
   });
+
+  it('DELETE /api/items/[id] removes the item', async () => {
+    if (requireDevServer(devUp, 'items DELETE')) {
+      return;
+    }
+    const itemId = seededIds[2];
+    const response = await fetch(`${APP_URL}/api/items/${itemId}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${pat}` },
+    });
+    expect(response.status).toBe(200);
+    const { data } = await admin.from('items').select('id').eq('id', itemId!);
+    expect(data).toEqual([]);
+  });
+
+  it('DELETE /api/items/[id] returns 404 for an unknown id', async () => {
+    if (requireDevServer(devUp, 'items DELETE 404')) {
+      return;
+    }
+    const response = await fetch(
+      `${APP_URL}/api/items/00000000-0000-0000-0000-000000000000`,
+      { method: 'DELETE', headers: { authorization: `Bearer ${pat}` } },
+    );
+    expect(response.status).toBe(404);
+  });
 });

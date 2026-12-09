@@ -7,7 +7,9 @@ import { getSupabaseForUser } from '@/lib/supabase/client-for-user';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import type { Database } from '@/lib/supabase/types';
+import type { ItemRepository } from './items';
 import type { PersonalAccessTokenRepository } from './personal-access-tokens';
+import { createSupabaseItemRepository } from './supabase/items';
 import { createSupabasePersonalAccessTokenRepository } from './supabase/personal-access-tokens';
 import { createSupabaseUserSettingsRepository } from './supabase/user-settings';
 import type { UserSettingsRepository } from './user-settings';
@@ -17,12 +19,14 @@ import type { UserSettingsRepository } from './user-settings';
  * storage backend can change without touching routes or pages.
  */
 export type Repositories = {
+  readonly items: ItemRepository
   readonly personalAccessTokens: PersonalAccessTokenRepository
   readonly userSettings: UserSettingsRepository
 }
 
 function createSupabaseRepositories(supabase: SupabaseClient<Database>): Repositories {
   return {
+    items: createSupabaseItemRepository(supabase),
     personalAccessTokens: createSupabasePersonalAccessTokenRepository(supabase),
     userSettings: createSupabaseUserSettingsRepository(supabase),
   };

@@ -5,7 +5,7 @@
  * undetectable. Authenticated via cookie or `Authorization: Bearer <PAT>`.
  */
 import { UnauthorizedError, requireUser } from '@/lib/auth/guard';
-import { getSupabaseForUser } from '@/lib/supabase/client-for-user';
+import { createRepositoriesForUser } from '@/lib/repositories';
 
 export const runtime = 'nodejs';
 
@@ -18,21 +18,12 @@ export async function PUT(request: Request, context: Context): Promise<Response>
     if (!id) {
       return Response.json({ error: 'missing id' }, { status: 400 });
     }
-    const supabase = await getSupabaseForUser(user);
-    const { data, error } = await supabase
-      .from('items')
-      .update({ is_read: true })
-      .eq('id', id)
-      .eq('user_id', user.userId)
-      .select('id, is_read')
-      .maybeSingle();
-    if (error) {
-      return Response.json({ error: error.message }, { status: 500 });
-    }
-    if (!data) {
+    const { items } = await createRepositoriesForUser(user);
+    const outcome = await items.markItemRead(user.userId, id);
+    if (outcome === 'not_found') {
       return Response.json({ error: 'not_found' }, { status: 404 });
     }
-    return Response.json({ id: data.id, isRead: data.is_read });
+    return Response.json({ id, isRead: true });
   } catch (err) {
     if (err instanceof UnauthorizedError) {
       return err.response;
