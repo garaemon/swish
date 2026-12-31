@@ -1,6 +1,7 @@
 // Conversions from repository records to the JSON shapes that routes and
 // server-rendered pages send to clients.
-import type { TokenSummaryDto } from '@swish/shared';
+import type { ItemSummaryDto, TokenSummaryDto } from '@swish/shared';
+import type { ItemSummary } from '@/lib/repositories/items';
 import type { PersonalAccessToken } from '@/lib/repositories/personal-access-tokens';
 import type { UserSettings } from '@/lib/repositories/user-settings';
 
@@ -39,5 +40,24 @@ export function toTokenSummaryDto(token: PersonalAccessToken): TokenSummaryDto {
     createdAt: token.createdAt.toISOString(),
     expiresAt: token.expiresAt?.toISOString() ?? null,
     lastUsedAt: token.lastUsedAt?.toISOString() ?? null,
+  };
+}
+
+/**
+ * Converts a stored item into the JSON shape of GET /api/items. The creation
+ * time becomes an ISO 8601 string, which the CLI parses.
+ */
+export function toItemSummaryDto(item: ItemSummary): ItemSummaryDto {
+  return {
+    id: item.id,
+    url: item.url,
+    title: item.title,
+    summaryShort: item.summaryShort,
+    summaryLong: item.summaryLong,
+    processStatus: item.processStatus,
+    errorMessage: item.errorMessage,
+    isRead: item.isRead,
+    sourceType: item.sourceType,
+    createdAt: item.createdAt.toISOString(),
   };
 }

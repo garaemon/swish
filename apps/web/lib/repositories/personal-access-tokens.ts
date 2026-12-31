@@ -1,4 +1,5 @@
 import type { UserId } from '@/lib/auth/user-id';
+import type { DeleteOutcome } from './outcomes';
 
 /** A stored Personal Access Token. The JWT itself is never stored. */
 export type PersonalAccessToken = {
@@ -18,12 +19,6 @@ export type NewPersonalAccessToken = {
   readonly name: string
   readonly expiresAt: Date
 }
-
-/**
- * Result of a delete: `not_found` covers both a missing token and a token
- * owned by another user, so callers cannot tell the two apart.
- */
-export type DeleteOutcome = 'deleted' | 'not_found'
 
 /**
  * Storage for Personal Access Tokens. Every method that reads or changes a

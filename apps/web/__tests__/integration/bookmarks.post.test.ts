@@ -134,6 +134,24 @@ describe('/api/bookmarks (async pipeline)', () => {
     }
   });
 
+  it('POST returns 409 for a URL the user already saved', async () => {
+    if (requireDevServer(devUp, 'bookmarks duplicate')) {
+      return;
+    }
+    const url = `https://example.com/?duplicate-${Date.now()}`;
+    await admin.from('items').insert({ user_id: userId, url, source_type: 'bookmark' });
+    const response = await fetch(`${APP_URL}/api/bookmarks`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${pat}`,
+      },
+      body: JSON.stringify({ url }),
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'already_in_inbox' });
+  });
+
   it('rejects malformed body with 400', async () => {
     if (requireDevServer(devUp, 'bookmarks malformed body')) {
       return;

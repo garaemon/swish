@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PersonalAccessTokenRepository } from '@/lib/repositories/personal-access-tokens';
 import type { UserId } from '@/lib/auth/user-id';
+import { waitForNextMillisecond } from '../helpers/clock';
 
 /** A repository plus two users that exist in its backing store. */
 export type PersonalAccessTokenFixture = {
@@ -18,15 +19,6 @@ const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 // A token id that no backend can have issued. It is not a UUID, so it also
 // checks that a malformed id is reported as missing instead of throwing.
 const UNKNOWN_TOKEN_ID = 'unknown-token';
-
-// Some backends store creation time in milliseconds. Waiting for the clock to
-// move gives two inserts distinct timestamps, so the order is defined.
-async function waitForNextMillisecond(): Promise<void> {
-  const start = Date.now();
-  while (Date.now() <= start) {
-    await new Promise((resolve) => setTimeout(resolve, 1));
-  }
-}
 
 /** Registers the shared PersonalAccessTokenRepository tests. */
 export function describePersonalAccessTokenRepository(

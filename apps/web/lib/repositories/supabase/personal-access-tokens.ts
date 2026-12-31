@@ -1,12 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/types';
+import type { DeleteOutcome } from '../outcomes';
 import type {
-  DeleteOutcome,
   NewPersonalAccessToken,
   PersonalAccessToken,
   PersonalAccessTokenRepository,
 } from '../personal-access-tokens';
 import { parseUserId, type UserId } from '@/lib/auth/user-id';
+import { isUuid } from './uuid';
 
 type TokenRow = Pick<
   Database['public']['Tables']['personal_access_tokens']['Row'],
@@ -14,14 +15,6 @@ type TokenRow = Pick<
 >
 
 const TOKEN_COLUMNS = 'id, user_id, name, created_at, expires_at, last_used_at';
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-// The id column is a Postgres uuid, which rejects other text with error
-// 22P02. A malformed id cannot match any row, so callers treat it as missing.
-function isStorableTokenId(tokenId: string): boolean {
-  return UUID_PATTERN.test(tokenId);
-}
 
 function parseNullableTimestamp(value: string | null): Date | null {
   return value === null ? null : new Date(value);
@@ -68,7 +61,7 @@ export function createSupabasePersonalAccessTokenRepository(
     },
 
     async findToken(userId: UserId, tokenId: string): Promise<PersonalAccessToken | null> {
-      if (!isStorableTokenId(tokenId)) {
+      if (!isUuid(tokenId)) {
         return null;
       }
       const { data, error } = await supabase
@@ -96,7 +89,7 @@ export function createSupabasePersonalAccessTokenRepository(
     },
 
     async recordTokenUse(userId: UserId, tokenId: string, usedAt: Date): Promise<void> {
-      if (!isStorableTokenId(tokenId)) {
+      if (!isUuid(tokenId)) {
         return;
       }
       const { error } = await supabase
@@ -110,7 +103,7 @@ export function createSupabasePersonalAccessTokenRepository(
     },
 
     async deleteToken(userId: UserId, tokenId: string): Promise<DeleteOutcome> {
-      if (!isStorableTokenId(tokenId)) {
+      if (!isUuid(tokenId)) {
         return 'not_found';
       }
       const { data, error } = await supabase
